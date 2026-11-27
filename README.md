@@ -1,75 +1,131 @@
-# React + TypeScript + Vite
+# Dolus
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Dolus is a local document search app for finding term-and-definition pairs in study notes and presentation materials. Add up to four TXT, DOCX, PDF, or PPTX files, enter a search term, and review ranked matches grouped by document.
 
-Currently, two official plugins are available:
+All document text is processed in the browser. Dolus does not upload files to a server.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- Search across up to four documents at once
+- Drag-and-drop or file picker uploads
+- Supports TXT, DOCX, PDF, and PPTX files
+- Ranks matches as:
+  - **Exact**: the term or definition is exactly the search phrase
+  - **Partial**: the search phrase appears within the term or definition
+  - **Word-form**: matching words share a semantic or stemmed word form
+- Displays PDF page references for structured matches
+- Paginates results with **Show more** and **Show all** controls
+- Works as an installable PWA after its assets have been cached
+- Includes light and dark themes
+- Provides a demo privacy call screen and a clear-cache action
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+Legacy `.ppt` files are not supported. Convert them to `.pptx` before uploading.
 
-Note: This will impact Vite dev & build performances.
+## Tech stack
 
-## Expanding the ESLint configuration
+- React 19
+- TypeScript
+- Vite 8
+- Tailwind CSS 4
+- Radix UI / Base UI components
+- Lucide icons
+- PDF.js for PDF text extraction
+- Mammoth for DOCX text extraction
+- `fflate` for PPTX ZIP processing
+- Vite PWA / Workbox for offline support
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Getting started
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+### Prerequisites
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+- Node.js and npm
+- A recent Node.js LTS release is recommended
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Install
+
+```bash
+npm install
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Run locally
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run dev
 ```
+
+Open the local URL shown by Vite in your terminal.
+
+### Production build
+
+```bash
+npm run build
+```
+
+The build output is written to `dist/`.
+
+### Preview the production build
+
+```bash
+npm run preview
+```
+
+### Lint
+
+```bash
+npm run lint
+```
+
+## Search format
+
+Dolus extracts term-definition pairs with format-aware parsers:
+
+- TXT: colon, dash, arrow, and adjacent-line patterns
+- DOCX: glossary-style text paragraphs
+- PDF: headings and structured text with page references
+- PPTX: text extracted from slides
+
+Example TXT formats:
+
+```text
+Photosynthesis: The process by which plants convert light into energy.
+
+Atom
+- The basic unit of a chemical element.
+
+Mitosis
+→ A type of cell division.
+```
+
+Results are ranked by relevance and limited to 30 pairs per document.
+
+## Offline behavior
+
+The app uses a service worker to cache its compiled assets after the first visit while online. Once cached, it can load without a network connection. Browser cache data can be cleared with the **Clear cache** button in the header.
+
+## Project structure
+
+```text
+src/
+  App.tsx                 Main application flow and document search state
+  components/             Upload, results, header, privacy, and UI components
+  hooks/                  Theme hook
+  lib/
+    extractText.ts        Dispatches text extraction by file type
+    fileTypes.ts          File type detection and validation
+    searchMatches.ts      Shared search result types
+    termPairs/            Format parsers and match ranking
+    uploadSlots.ts        Four-slot upload management
+  main.tsx                React entry point
+  index.css               Global and Tailwind styles
+public/                   PWA icons and static assets
+vite.config.ts            Vite, alias, Tailwind, and PWA configuration
+```
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Type-check and create a production build |
+| `npm run lint` | Run ESLint |
+| `npm run preview` | Preview the production build locally |
