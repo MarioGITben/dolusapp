@@ -5,6 +5,19 @@ function isAllCapsLine(line: string): boolean {
   return letters.length >= 2 && letters === letters.toUpperCase()
 }
 
+function isLikelyTerm(term: string): boolean {
+  const clean = term.trim()
+  const words = clean.split(/\s+/)
+  if (!clean || clean.length > 80 || words.length > 8) return false
+  if (/[_=;{}]/.test(clean) || /\b(?:select|references|foreign key)\s*\(/i.test(clean)) {
+    return false
+  }
+  if (/[.!?]$/.test(clean)) return false
+  return !/^(?:what|why|how|where|when)\b|^(?:example|basic syntax|key benefits|introduction|conclusion|overview)\b/i.test(
+    clean.replace(/:$/, ''),
+  )
+}
+
 /**
  * TXT glossary patterns (order matters for regex pass; pattern 5 is line-based).
  */
@@ -23,7 +36,7 @@ export function parseTxtPairs(raw: string): TermDefinitionPair[] {
     while ((m = re.exec(raw)) !== null) {
       const term = m[1]?.trim()
       const def = m[2]?.trim()
-      if (!term || !def) continue
+      if (!term || !def || !isLikelyTerm(term)) continue
       const start = m.index
       const end = start + m[0].length
       const overlaps = usedRanges.some(
@@ -71,6 +84,7 @@ export function parseTxtPairs(raw: string): TermDefinitionPair[] {
     const a = lines[i]?.trim() ?? ''
     const b = lines[i + 1]?.trim() ?? ''
     if (!a || !b) continue
+    if (!isLikelyTerm(a)) continue
     const shortPair =
       a.length <= 80 && b.length > a.length && b.length > 12
     const capsPair = isAllCapsLine(a) && b.length > a.length

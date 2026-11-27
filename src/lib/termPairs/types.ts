@@ -1,6 +1,5 @@
 export type PairSource =
   | 'txt-pattern'
-  | 'txt-fallback'
   | 'slide'
   | 'pdf-heading'
   | 'docx-glossary'
@@ -9,6 +8,7 @@ export interface TermDefinitionPair {
   term: string
   definition: string
   source: PairSource
+  sourcePage?: number
 }
 
 export type MatchTier = 'exact' | 'partial' | 'semantic'

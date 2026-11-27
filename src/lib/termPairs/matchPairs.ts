@@ -1,12 +1,21 @@
 import { stemmer } from 'stemmer'
-import { keywordFallbackPairs } from './keywordFallback.ts'
 import type { MatchTier, RankedPair, TermDefinitionPair } from './types.ts'
 
 const STOP = new Set(
-  'a an the and or but if in on at to for of as is was are were been be by it its this that with from not'.split(
+  'a an the and or but if in on at to for of as is was are were been be by it its this that with from not what why how where when does do did can could would should will tell me about explain describe define show find much many'.split(
     ' ',
   ),
 )
+
+const CONCEPTS: Record<string, string> = {
+  book: 'booking',
+  reserv: 'booking',
+  cost: 'price',
+  fee: 'price',
+  price: 'price',
+  rate: 'price',
+  charg: 'price',
+}
 
 function normalize(s: string): string {
   return s.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -21,19 +30,10 @@ function stemSet(tokens: string[]): Set<string> {
   const out = new Set<string>()
   for (const t of tokens) {
     if (t.length < 2 || STOP.has(t)) continue
-    out.add(stemmer(t))
+    const stem = stemmer(t)
+    out.add(CONCEPTS[stem] ?? stem)
   }
   return out
-}
-
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 || b.size === 0) return 0
-  let inter = 0
-  for (const x of a) {
-    if (b.has(x)) inter++
-  }
-  const union = a.size + b.size - inter
-  return union === 0 ? 0 : inter / union
 }
 
 function classifyTier(pair: TermDefinitionPair, query: string): MatchTier | null {
@@ -54,17 +54,23 @@ function classifyTier(pair: TermDefinitionPair, query: string): MatchTier | null
   const termStems = stemSet(tokenize(pair.term))
   const defStems = stemSet(tokenize(pair.definition))
 
-  let stemOverlap = false
+  const pairStems = new Set([...termStems, ...defStems])
+  let stemOverlap = 0
   for (const qs of qStems) {
-    if (termStems.has(qs) || defStems.has(qs)) {
-      stemOverlap = true
-      break
-    }
+    if (pairStems.has(qs)) stemOverlap++
   }
 
-  const jac = jaccard(qStems, defStems)
+  if (asksForPrice(query)) {
+    const subjectStems = [...qStems].filter((stem) => stem !== 'price')
+    const subjectOverlap = subjectStems.filter((stem) =>
+      pairStems.has(stem),
+    ).length
+    if (subjectOverlap < Math.ceil(subjectStems.length * 0.75)) return null
+  }
 
-  if (stemOverlap || jac >= 0.14) {
+  const minOverlap =
+    qStems.size <= 2 ? qStems.size : Math.ceil(qStems.size * 0.75)
+  if (stemOverlap >= minOverlap) {
     return 'semantic'
   }
 
@@ -107,8 +113,16 @@ function scorePair(
     }
     case 'semantic': {
       const qStems = stemSet(tokenize(query))
-      const defStems = stemSet(tokenize(pair.definition))
-      return 50 + jaccard(qStems, defStems) * 50
+      const pairStems = new Set([
+        ...stemSet(tokenize(pair.term)),
+        ...stemSet(tokenize(pair.definition)),
+      ])
+      let overlap = 0
+      for (const stem of qStems) {
+        if (pairStems.has(stem)) overlap++
+      }
+      const coverage = qStems.size === 0 ? 0 : overlap / qStems.size
+      return 50 + coverage * 50
     }
     default: {
       const _e: never = tier
@@ -119,39 +133,42 @@ function scorePair(
 
 const MAX_RESULTS = 30
 
+function asksForPrice(query: string): boolean {
+  return (
+    /\bhow much\b|\b(?:cost|price|fee|fees|rate|rates)\b/i.test(query) &&
+    !/\brate[- ]limit(?:ing)?\b/i.test(query)
+  )
+}
+
+function hasExplicitAmount(pair: TermDefinitionPair): boolean {
+  const text = `${pair.term} ${pair.definition}`
+  return /(?:[₱$€£]\s*\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s*(?:pesos?|php|usd|dollars?|\/\s*(?:hour|hr|day|month)|per\s+(?:hour|hr|day|month)))/i.test(
+    text,
+  )
+}
+
 export function rankPairsForQuery(
-  fullText: string,
   structuredPairs: TermDefinitionPair[],
   query: string,
 ): RankedPair[] {
   const q = query.trim()
   if (!q) return []
+  const priceQuery = asksForPrice(q)
 
   const seen = new Set<string>()
-  const merged: TermDefinitionPair[] = []
+  const ranked: RankedPair[] = []
 
   for (const p of structuredPairs) {
+    if (priceQuery && !hasExplicitAmount(p)) continue
     const k = `${p.term}\0${p.definition}\0${p.source}`
     if (seen.has(k)) continue
     seen.add(k)
-    merged.push(p)
-  }
-
-  for (const p of keywordFallbackPairs(fullText, q)) {
-    const k = `${p.term}\0${p.definition}\0${p.source}`
-    if (seen.has(k)) continue
-    seen.add(k)
-    merged.push(p)
-  }
-
-  const ranked: RankedPair[] = []
-  for (const pair of merged) {
-    const tier = classifyTier(pair, q)
+    const tier = classifyTier(p, q)
     if (tier === null) continue
     ranked.push({
-      ...pair,
+      ...p,
       tier,
-      score: scorePair(pair, q, tier),
+      score: scorePair(p, q, tier),
     })
   }
 

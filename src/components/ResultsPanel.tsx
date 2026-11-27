@@ -34,7 +34,7 @@ function tierLabel(t: MatchTier): string {
     case 'partial':
       return 'Partial'
     case 'semantic':
-      return 'Semantic'
+      return 'Word-form'
     default: {
       const _e: never = t
       return _e
@@ -124,6 +124,11 @@ function PairBlock({
             <Badge variant={tierBadgeVariant(rp.tier)} className="font-semibold">
               {tierLabel(rp.tier)}
             </Badge>
+            {rp.sourcePage !== undefined && (
+              <span className="text-muted-foreground text-xs">
+                Page {rp.sourcePage}
+              </span>
+            )}
             <div>
               <span className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
                 Term
@@ -192,7 +197,8 @@ export function ResultsPanel({ rows, query }: ResultsPanelProps) {
           Results
         </h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          Ranked: exact match, then partial, then semantic (related wording).
+          Ranked: exact match, then partial, then word-form matches (shared word
+          roots).
         </p>
       </div>
 

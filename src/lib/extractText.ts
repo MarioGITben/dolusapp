@@ -17,7 +17,8 @@ async function extractDocx(buffer: ArrayBuffer): Promise<string> {
 }
 
 function docxPairs(text: string): TermDefinitionPair[] {
-  return parseTxtPairs(text).map((p) => ({
+  const paragraphText = text.replace(/\r?\n(?:[ \t]*\r?\n)+/g, '\n')
+  return parseTxtPairs(paragraphText).map((p) => ({
     ...p,
     source: 'docx-glossary' as PairSource,
   }))

@@ -190,7 +190,7 @@ export default function App() {
             },
           }
         }
-        const rankedPairs = rankPairsForQuery(item.text, item.pairs, q)
+        const rankedPairs = rankPairsForQuery(item.pairs, q)
         return {
           slotIndex: item.slotIndex,
           fileName: item.file.name,

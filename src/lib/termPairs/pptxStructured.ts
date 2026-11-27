@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate'
+import { parseTxtPairs } from './parseTxtPairs.ts'
 import type { TermDefinitionPair } from './types.ts'
 
 const PML_NS = 'http://schemas.openxmlformats.org/presentationml/2006/main'
@@ -22,6 +23,31 @@ function textFromTxBody(txBody: Element | null): string {
     if (t) parts.push(t)
   }
   return parts.join('\n')
+}
+
+function forListPairs(text: string): TermDefinitionPair[] {
+  const list = /(?:brings together|combines)\s+([\s\S]*?)(?:[.!?](?=\s|$)|$)/i.exec(
+    text,
+  )?.[1]
+  if (!list) return []
+
+  const pairs: TermDefinitionPair[] = []
+  for (const segment of list.split(/,\s*/)) {
+    const item = segment.replace(/^and\s+/i, '').trim()
+    const separator = item.toLowerCase().indexOf(' for ')
+    if (separator < 0) continue
+    const term = item.slice(0, separator).replace(/^the\s+/i, '').trim()
+    const definition = item.slice(separator + 5).trim()
+    if (
+      !term ||
+      term.split(/\s+/).length > 5 ||
+      definition.split(/\s+/).length < 2
+    ) {
+      continue
+    }
+    pairs.push({ term, definition, source: 'slide' })
+  }
+  return pairs
 }
 
 function getPhType(sp: Element): string | null {
@@ -89,7 +115,14 @@ export function extractPptxStructured(buffer: ArrayBuffer): {
 
     allChunks.push([title, body].filter(Boolean).join('\n\n'))
 
-    if (title || body) {
+    const detailPairs = [
+      ...parseTxtPairs(body).map((pair) => ({ ...pair, source: 'slide' as const })),
+      ...forListPairs(body),
+    ]
+
+    if (detailPairs.length > 0) {
+      pairs.push(...detailPairs)
+    } else if (title || body) {
       pairs.push({
         term: title || '(Slide)',
         definition: body || '—',
